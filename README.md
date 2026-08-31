@@ -1,9 +1,9 @@
 # llama.cpp on RTX 5070 + 32 GB RAM
 
 My setup to run local models on [llama.cpp](https://github.com/ggml-org/llama.cpp)'s
-router server (`--models-preset`), tuned for an **RTX 5070 12 GB** GPU with
-**32 GB system RAM**. Larger models run via partial GPU offload (`fit = on` lets
-llama.cpp decide the layer split between VRAM and RAM).
+router server (`--models-preset`), tuned for an RTX 5070 12 GB GPU with 32 GB
+system RAM. Larger models run via partial GPU offload: `fit = on` lets llama.cpp
+decide the layer split between VRAM and RAM.
 
 ## Files
 
@@ -12,7 +12,7 @@ llama.cpp decide the layer split between VRAM and RAM).
 | `model.ini` | Model presets (one INI section per model, `[*]` = globals shared by all) |
 | `serve.sh` | Render the preset + launch `llama-server` (router mode, port 8080) |
 | `restart-serve.sh` | Kill the running server and relaunch it detached, wait for readiness |
-| `kill-serve.sh` | Stop the server **and** all its child slot workers (process-group kill) |
+| `kill-serve.sh` | Stop the server and all its child slot workers (process-group kill) |
 | `reports/` | Benchmark reports (FreeToken vs llama.cpp) with the methodology behind the numbers below |
 
 ## Quick start
@@ -20,7 +20,7 @@ llama.cpp decide the layer split between VRAM and RAM).
 ```bash
 ./serve.sh                 # router on http://127.0.0.1:8080, models load on demand
 ./restart-serve.sh         # restart detached, blocks until a model answers
-./kill-serve.sh            # full stop (no orphaned slot workers on :8080)
+./kill-serve.sh            # stops the server and its slot workers
 PORT=8081 ./serve.sh       # different port
 ```
 
@@ -39,34 +39,43 @@ by setting `"model": "<section name>"` in any OpenAI-compatible request.
 - `fit = on` auto-splits layers between GPU and CPU RAM — this is how the
   18–20 GB MoE models run on a 12 GB card.
 
-### Measured performance (similar setup: RTX 5070 12 GB + 32 GB RAM)
+### Measured performance (this box: RTX 5070 12 GB + 32 GB RAM)
 
 Single stream, median of 3 runs, unique prompts (defeats prefix caches),
-TTFT = send → first streamed token. Details in `reports/`.
+TTFT = send → first streamed token. Measured 2026-09-01 through the router
+with each model's exact preset; prompt sizes ≈ 0.7k / 8.6k / 26k tokens
+(Nemotron capped at 9k). Decode/prefill/TTFT ranges are short-prompt → 26k-prompt.
 
-| Model | Size / quant | Context | Spec decoding | Decode (t/s) | Prefill | TTFT |
+| Model | Size / quant | Context | Spec decoding | Decode (t/s) | Prefill (t/s) | TTFT |
 |---|---|---|---|---|---|---|
-| `gemma-4-E4B` | dense, in VRAM | 32k | — | 107–119 | — | — |
-| `qwen-3.5-9B` | dense, in VRAM | 32k | — | 92–97 | — | — |
-| `gemma-4-26B-A4B` | QAT Q4_K_XL | 75k | MTP (draft n=2) | ~98 (0.3k) → ~70 (60k) | ~1900–2000 t/s | ~8.6 s @17.4k prompt |
-| `qwen-3.6-35B-A3B` | UD-Q4_K_M | 80k | MTP (draft n=2) | ~75 (short) → ~68 @35.7k | ~980 t/s @35.7k | ~36 s @35.7k prompt |
-| `qwen-3.8-27B-fast` | GSQ-RCO IQ3_XXS | 64k | none (see note) | ~14 | ~490 t/s | — |
-| `qwen-3.8-27B-fat` | UD-Q4_K_XL | 32k | none | ~4–5 | — | — |
-| `nemotron-3.5-lightning-30B-A3B` | UD-Q4_K_XL | 64k | MTP (47–96% acceptance) | ~14–23 | ~12–25 t/s | — |
-| `ornith-1.5-35B-A3B` | Q4_K_M | 100k | n-gram map k4v12 | not benchmarked yet | | |
-| `ornith-1.5-9B` | Q4_K_M | 64k | n-gram map k4v12 | not benchmarked yet | | |
-| `laguna-xs-2.1` | Q4_K_M | 50k | dFlash (draft n=4) | not benchmarked yet | | |
+| `gemma-4-E4B` | dense, in VRAM | 32k | — | 119 → 90 | 22k → 138k | 0.03 → 0.19 s |
+| `qwen-3.5-9B` | dense, in VRAM | 32k | — | 97 → 85 | 2.7k → 3.6k | 0.27 → 7.3 s |
+| `gemma-4-26B-A4B` | QAT Q4_K_XL | 75k | MTP (draft n=2) | 86 → 81 | 1.4k → 2.0k | 0.6 → 12.8 s |
+| `qwen-3.6-35B-A3B` | UD-Q4_K_M | 80k | MTP (draft n=2) | 74 → 56 | 0.8k → 1.0k | 1.0 → 28.7 s |
+| `qwen-3.8-27B-fast` | GSQ-RCO IQ3_XXS | 64k | none (see note) | 17 → 13 | 650 → 900 | 1.2 → 29.4 s |
+| `nemotron-3.5-lightning-30B-A3B` | UD-Q4_K_XL | 64k | MTP | ~53 (flat to 9k) | 370 → 580 | 2.1 → 15.6 s |
+| `ornith-1.5-35B-A3B` | Q4_K_M | 100k | n-gram map k4v12 | 111 → 99 | 0.76k → 0.91k | 1.0 → 29.0 s |
+| `ornith-1.5-9B` | Q4_K_M | 64k | n-gram map k4v12 | 92 → 82 | 2.7k → 3.6k | 0.29 → 7.3 s |
+| `laguna-xs-2.1` | Q4_K_M | 50k | dFlash (draft n=4) | 68 → 56 | 0.84k → 1.02k | 0.9 → 26.1 s |
 
 Notes:
 
+- **N-gram spec decoding shines on the Ornith models** — `ornith-1.5-35B-A3B`
+  decodes at 99–111 t/s, beating even the MTP setups, and `ornith-1.5-9B` is
+  the fastest dense model per parameter here. (Individual runs sometimes spike
+  higher when n-gram acceptance is very high; medians are reported.)
+- **`gemma-4-26B-A4B`** is the most consistent 26B-class MoE preset: flat
+  81–86 t/s decode regardless of context, ~2k t/s prefill at 26k prompt. With
+  MTP off the same setup decodes 74 → 50 t/s (1.29–1.37× MTP uplift, 76–87%
+  draft acceptance).
+- **`qwen-3.6-35B-A3B`** decode degrades the most with long prompts
+  (74 → 56 t/s) — MTP acceptance drops as context grows.
 - **`qwen-3.8-27B-fast`**: the GSQ-RCO quant strips the MTP/draft heads, so it
   runs without speculative decoding. It matches BF16 on AIME25 (per RepoChad's
-  video, linked in References) and beats smaller Q4 quals at the same size —
-  higher quality, but slower than the MTP-equipped Q3_K_XL. N-gram spec
+  video, linked in References) and beats smaller Q4 quants at the same size
+  (higher quality, but slower than the MTP-equipped Q3_K_XL). N-gram spec
   decoding was tested and *regressed* (−12.7% overall, ~10% draft acceptance
   on code); keep it off.
-- **`gemma-4-26B-A4B`** numbers are with MTP on (1.29–1.37× uplift, 76–87%
-  draft acceptance); without MTP the same setup decodes 74 → 50 t/s.
 
 ## Portable model paths (`MODELS_DIR`)
 
@@ -86,13 +95,13 @@ before launching:
   `${XDG_CACHE_HOME:-~/.cache}/llama-preset.ini` and that file is what
   `kill-serve.sh` / `restart-serve.sh` use to find and restart the server.
 
-Consequence: edits to `model.ini` need a re-render — just re-run
-`serve.sh` (or `restart-serve.sh`) after changing it.
+The rendered file is what the server actually reads, so re-run
+`serve.sh` (or `restart-serve.sh`) after changing `model.ini`.
 
 ## References
 
 - [**STOP. You're Installing Local AI Right Now (Llama.cpp)** — SchizoDev](https://www.youtube.com/watch?v=ydFikMBJG1g)
-  The video that motivated this whole setup — go watch it before over-engineering your own local-AI stack.
+  The video that motivated this whole setup. Go watch it before over-engineering your own local-AI stack.
 - [**Run Qwen3.8-27B on ANY GPU (8GB to 32GB): Here's How** — RepoChad](https://www.youtube.com/watch?v=0xUxO_9zqTU)
   Source of the quant recommendation for `qwen-3.8-27B-fast` (the 12 GB-tier pick).
 
