@@ -77,6 +77,31 @@ Notes:
   decoding was tested and *regressed* (−12.7% overall, ~10% draft acceptance
   on code); keep it off.
 
+### Max context (verified on this box)
+
+Computed from each model's measured KV cost (probed at preset ctx from
+llama.cpp's own buffer logs) and **verified by actually loading every preset
+at its native maximum** — all 9 loaded successfully with `fit = on`. Memory
+is never the binding constraint on this machine (12 GB VRAM + 32 GB RAM);
+the practical limits are decode speed once `fit` starts shifting weights to
+CPU.
+
+| Model | Native max ctx | KV @ max ctx | Verified load | Practical note |
+|---|---|---|---|---|
+| `gemma-4-E4B` | 131 072 | ~1.1 GB (+21 MiB fixed SWA) | ✅ 26 s | native is fine |
+| `qwen-3.5-9B` | 262 144 | ~4.3 GB | ✅ 26 s | fits almost fully in VRAM even at max |
+| `gemma-4-26B-A4B` | 131 072 | ~1.8 GB (incl. MTP draft) | ✅ 50 s | small KV; native usable |
+| `qwen-3.6-35B-A3B` | 262 144 | ~3.2 GB | ✅ 63 s | more CPU offload at max → slower |
+| `qwen-3.8-27B-fast` | 262 144 | ~4.5 GB | ✅ 48 s | keep ≤ ~80k: decode collapses at high ctx on 12 GB (llama.cpp #27623) |
+| `nemotron-3.5-lightning-30B-A3B` | 1 048 576 | ~4.2 GB (+ fixed Mamba state) | ✅ 76 s | Mamba keeps KV tiny; very long ctx possible |
+| `ornith-1.5-35B-A3B` | 262 144 | ~2.7 GB | ✅ 62 s | ~100k is the sweet spot on this box |
+| `ornith-1.5-9B` | 262 144 | ~4.3 GB | ✅ 25 s | nearly full-GPU even at max |
+| `laguna-xs-2.1` | 262 144 | ~5.5 GB (heaviest KV) | ✅ 54 s | ~50–100k realistic |
+
+The presets in `model.ini` sit well below these ceilings on purpose — at max
+context the fit split puts most MoE weights on CPU and throughput drops
+accordingly.
+
 ## Portable model paths (`MODELS_DIR`)
 
 `model.ini` refers to GGUF files through a `${MODELS_DIR}` placeholder, e.g.:
