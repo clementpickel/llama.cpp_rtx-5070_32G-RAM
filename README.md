@@ -52,7 +52,7 @@ with each model's exact preset; prompt sizes ≈ 0.7k / 8.6k / 26k tokens
 | `qwen-3.5-9B` | dense, in VRAM | 32k | — | 97 → 85 | 2.7k → 3.6k | 0.27 → 7.3 s |
 | `gemma-4-26B-A4B` | QAT Q4_K_XL | 75k | MTP (draft n=2) | 86 → 81 | 1.4k → 2.0k | 0.6 → 12.8 s |
 | `qwen-3.6-35B-A3B` | UD-Q4_K_M | 80k | MTP (draft n=2) | 74 → 56 | 0.8k → 1.0k | 1.0 → 28.7 s |
-| `qwen-3.8-27B-fast` | GSQ-RCO IQ3_XXS | 64k | none (see note) | 17 → 13 | 650 → 900 | 1.2 → 29.4 s |
+| `qwen-3.8-27B` | GSQ-RCO IQ3_XXS | 64k | none (see note) | 17 → 13 | 650 → 900 | 1.2 → 29.4 s |
 | `nemotron-3.5-lightning-30B-A3B` | UD-Q4_K_XL | 64k | MTP | ~53 (flat to 9k) | 370 → 580 | 2.1 → 15.6 s |
 | `ornith-1.5-35B-A3B` | Q4_K_M | 100k | n-gram map k4v12 | 111 → 99 | 0.76k → 0.91k | 1.0 → 29.0 s |
 | `ornith-1.5-9B` | Q4_K_M | 64k | n-gram map k4v12 | 92 → 82 | 2.7k → 3.6k | 0.29 → 7.3 s |
@@ -70,7 +70,7 @@ Notes:
   draft acceptance).
 - **`qwen-3.6-35B-A3B`** decode degrades the most with long prompts
   (74 → 56 t/s) — MTP acceptance drops as context grows.
-- **`qwen-3.8-27B-fast`**: the GSQ-RCO quant strips the MTP/draft heads, so it
+- **`qwen-3.8-27B`**: the GSQ-RCO quant strips the MTP/draft heads, so it
   runs without speculative decoding. It matches BF16 on AIME25 (per RepoChad's
   video, linked in References) and beats smaller Q4 quants at the same size
   (higher quality, but slower than the MTP-equipped Q3_K_XL). N-gram spec
@@ -92,7 +92,7 @@ CPU.
 | `qwen-3.5-9B` | 262 144 | ~4.3 GB | ✅ 26 s | fits almost fully in VRAM even at max |
 | `gemma-4-26B-A4B` | 131 072 | ~1.8 GB (incl. MTP draft) | ✅ 50 s | small KV; native usable |
 | `qwen-3.6-35B-A3B` | 262 144 | ~3.2 GB | ✅ 63 s | more CPU offload at max → slower |
-| `qwen-3.8-27B-fast` | 262 144 | ~4.5 GB | ✅ 48 s | keep ≤ ~80k: decode collapses at high ctx on 12 GB (llama.cpp #27623) |
+| `qwen-3.8-27B` | 262 144 | ~4.5 GB | ✅ 48 s | keep ≤ ~80k: decode collapses at high ctx on 12 GB (llama.cpp #27623) |
 | `nemotron-3.5-lightning-30B-A3B` | 1 048 576 | ~4.2 GB (+ fixed Mamba state) | ✅ 76 s | Mamba keeps KV tiny; very long ctx possible |
 | `ornith-1.5-35B-A3B` | 262 144 | ~2.7 GB | ✅ 62 s | ~100k is the sweet spot on this box |
 | `ornith-1.5-9B` | 262 144 | ~4.3 GB | ✅ 25 s | nearly full-GPU even at max |
@@ -101,6 +101,8 @@ CPU.
 The presets in `model.ini` sit well below these ceilings on purpose — at max
 context the fit split puts most MoE weights on CPU and throughput drops
 accordingly.
+
+
 
 ## Portable model paths (`MODELS_DIR`)
 
@@ -128,7 +130,7 @@ The rendered file is what the server actually reads, so re-run
 - [**STOP. You're Installing Local AI Right Now (Llama.cpp)** — SchizoDev](https://www.youtube.com/watch?v=ydFikMBJG1g)
   The video that motivated this whole setup. Go watch it before over-engineering your own local-AI stack.
 - [**Run Qwen3.8-27B on ANY GPU (8GB to 32GB): Here's How** — RepoChad](https://www.youtube.com/watch?v=0xUxO_9zqTU)
-  Source of the quant recommendation for `qwen-3.8-27B-fast` (the 12 GB-tier pick).
+  Source of the quant recommendation for `qwen-3.8-27B` (the 12 GB-tier pick).
 
 ## Benchmark reports
 
