@@ -94,5 +94,3 @@ The download would have been about 200 GB.
   `offload` in this check.
 - The logs mentioned Gemma GGUF issues #201 and #203 involving tool calls and
   stop tokens. The text-only benchmark did not reproduce them.
-
-## What 
