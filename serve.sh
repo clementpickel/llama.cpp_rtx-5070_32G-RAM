@@ -24,7 +24,7 @@ render_preset() {
 
 render_preset
 
-exec llama-server \
+exec "${LLAMA_SERVER_BIN:-llama-server}" \
     --host 127.0.0.1 \
     --port "$PORT" \
     --models-preset "$RENDERED" \

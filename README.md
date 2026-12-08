@@ -52,6 +52,7 @@ with each model's exact preset; prompt sizes ≈ 0.7k / 8.6k / 26k tokens
 | `qwen-3.5-9B` | dense, in VRAM | 32k | — | 97 → 85 | 2.7k → 3.6k | 0.27 → 7.3 s |
 | `gemma-4-26B-A4B` | QAT Q4_K_XL | 75k | MTP (draft n=2) | 86 → 81 | 1.4k → 2.0k | 0.6 → 12.8 s |
 | `qwen-3.6-35B-A3B` | UD-Q4_K_M | 80k | MTP (draft n=2) | 74 → 56 | 0.8k → 1.0k | 1.0 → 28.7 s |
+| `qwen-4-35B-A3B` (2026-12-08) | Q4_K | 80k | — | 43.8 → 38.8 | 492 → 1,474 | 1.46 → 17.76 s |
 | `qwen-3.8-27B` | GSQ-RCO IQ3_XXS | 64k | none (see note) | 17 → 13 | 650 → 900 | 1.2 → 29.4 s |
 | `nemotron-3.5-lightning-30B-A3B` | UD-Q4_K_XL | 64k | MTP | ~53 (flat to 9k) | 370 → 580 | 2.1 → 15.6 s |
 | `ornith-1.5-35B-A3B` | Q4_K_M | 100k | n-gram map k4v12 | 111 → 99 | 0.76k → 0.91k | 1.0 → 29.0 s |

@@ -11,6 +11,7 @@ MODELS_DIR="${MODELS_DIR:-$HOME/Work/llama-models}"
 SOURCE_INI="$SCRIPT_DIR/model.ini"
 RENDERED="${XDG_CACHE_HOME:-$HOME/.cache}/llama-preset.ini"
 PRESET="$RENDERED"
+LLAMA_SERVER_BIN="${LLAMA_SERVER_BIN:-/usr/bin/llama-server}"
 LOG="/home/clement/Work/llama-server.log"
 PID_FILE="/home/clement/Work/llama-server.pid"
 HEALTH_URL="http://127.0.0.1:8080/health"
@@ -24,8 +25,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 KILL_SH="$HERE/kill-serve.sh"
 
 # 0. Sanity: binary + preset must exist.
-if [[ ! -x /usr/bin/llama-server ]]; then
-    log "error: /usr/bin/llama-server missing or not executable" >&2
+if [[ ! -x "$LLAMA_SERVER_BIN" ]]; then
+    log "error: $LLAMA_SERVER_BIN missing or not executable" >&2
     exit 1
 fi
 if [[ ! -f "$SOURCE_INI" ]]; then
@@ -54,7 +55,9 @@ log "launching llama-server (log: $LOG)"
 # </dev/null → no stdin attached (no SIGHUP from terminal close).
 # & → background; we capture the immediate child PID (the launcher bash
 # process started by setsid — see note below).
-setsid /usr/bin/llama-server \
+setsid "$LLAMA_SERVER_BIN" \
+    --host 127.0.0.1 \
+    --port 8080 \
     --models-preset "$PRESET" \
     --sleep-idle-seconds 900 \
     --jinja \
@@ -95,8 +98,11 @@ log "router healthy"
 #    The real readiness signal is a successful completion against the
 #    primary preset alias.
 models_url="http://127.0.0.1:8080/v1/models"
-first_model="$(curl -fsS -m 5 "$models_url" 2>/dev/null \
-    | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | grep -E '^(gemma-4-26B-A4B|gemma-4-E4B|qwen-3\.[568])' | head -n1)"
+first_model="${1:-}"
+if [[ -z "$first_model" ]]; then
+    first_model="$(curl -fsS -m 5 "$models_url" 2>/dev/null \
+        | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | grep -E '^(gemma-4-26B-A4B|gemma-4-E4B|qwen-3\.[568])' | head -n1)"
+fi
 if [[ -z "$first_model" ]]; then
     first_model="$(curl -fsS -m 5 "$models_url" 2>/dev/null \
         | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | head -n1)"
